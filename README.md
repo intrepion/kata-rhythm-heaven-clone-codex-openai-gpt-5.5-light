@@ -37,3 +37,7 @@ MVP verification covers direct `file://` launch, Practice, Scored Run, Rank, res
 ## Arcade metadata
 
 See [docs/arcade-metadata.md](docs/arcade-metadata.md) for the game-owned manifest and screenshot provenance.
+
+## TypeScript source
+
+Run `npm ci`, `npm run typecheck`, `npm run build`, and `npm test` when changing the puzzle. Commit emitted `game.js` with their TypeScript sources; Pages uses those JavaScript files directly.
