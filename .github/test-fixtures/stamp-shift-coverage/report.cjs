@@ -21,11 +21,12 @@ for(const file of fs.readdirSync(path.join(stage,'tests/browser'))){
  s+=`\ntest.beforeEach(async({page})=>{ await page.exposeFunction('saveGoCoverage', data=>require('node:fs').appendFileSync('ui.jsonl',JSON.stringify(data)+'\\n')); await page.addInitScript(()=>window.addEventListener('pagehide',()=>{if(globalThis.__coverage__)void window.saveGoCoverage(globalThis.__coverage__);})); });\ntest.afterEach(async({page})=>{const data=await page.evaluate(()=>globalThis.__coverage__);if(data)require('node:fs').appendFileSync('ui.jsonl',JSON.stringify(data)+'\\n');});`;
  fs.writeFileSync(p,s);
 }
-fs.appendFileSync(path.join(stage,'playwright.config.js'),`\nmodule.exports.webServer={command:'python3 -m http.server 41742 --bind 127.0.0.1',url:'${url}'};module.exports.workers=1;`);
+fs.appendFileSync(path.join(stage,'playwright.config.js'),`\nmodule.exports.webServer={command:'python3 -m http.server 41742 --bind 127.0.0.1',url:'${url}'};module.exports.workers=1;module.exports.use.launchOptions={chromiumSandbox:process.env.COVERAGE_LOCAL_SANDBOX==="1"};`);
 for(const args of [['--test','tests/game.test.js'],['node_modules/@playwright/test/cli.js','test']]){
  const r=spawnSync(process.execPath,args,{cwd:stage,stdio:'inherit'});if(r.status!==0)throw r.error || new Error('Coverage suite failed: ' + args.join(' '));
 }
 const map=createCoverageMap({'game.ts':i.lastFileCoverage()});
 for(const data of fs.readFileSync(path.join(stage,'rules.json'),'utf8').concat('\n',fs.readFileSync(path.join(stage,'ui.jsonl'),'utf8')).trim().split('\n'))map.merge(JSON.parse(data));
-console.log(stage,JSON.stringify(map.getCoverageSummary().toJSON()));
+if (process.env.COV_REPORT) fs.writeFileSync(path.resolve(process.env.COV_REPORT), JSON.stringify(map.toJSON()));
+console.log(JSON.stringify(map.getCoverageSummary().toJSON()));
 } finally { fs.rmSync(stage, {recursive:true,force:true}); }
