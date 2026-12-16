@@ -32,3 +32,47 @@ test('existing suspended audio resumes without creating a second context',()=>{
  assert.equal(resumed,1);
  audio.context.state='running';assert.equal(A.ensureAudio(audio),audio);assert.equal(resumed,1);
 });
+
+test('boot reports the missing element rather than binding an incomplete game', () => {
+  const { bootDocument } = require('../game.js');
+  assert.throws(
+    () => bootDocument({ getElementById: () => null }),
+    /Missing Stamp Shift element: startPanel/,
+  );
+});
+
+test('a host without performance.now measures cue and stamp against the same wall clock', (t) => {
+  const { bootDocument, createGame, startPractice, stamp } = require('../game.js');
+  const performanceDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'performance');
+  Object.defineProperty(globalThis, 'performance', { configurable: true, value: undefined });
+  let wallTime = 1700000000000;
+  t.mock.method(Date, 'now', () => wallTime);
+  const game = createGame();
+  let ui;
+  try {
+    startPractice(game);
+    assert.equal(game.expectedAt, wallTime + 820);
+    wallTime += 820;
+    stamp(game);
+    assert.equal(game.lastJudgment, 'Ace');
+    const elements = new Map();
+    ui = bootDocument({
+      getElementById(id) {
+        if (!elements.has(id)) elements.set(id, {
+          classList: { toggle() {}, add() {}, remove() {} },
+          addEventListener(type, callback) { this[type] = callback; },
+        });
+        return elements.get(id);
+      },
+      addEventListener() {},
+    });
+    elements.get('startButton').click();
+    assert.equal(ui.expectedAt, wallTime + 820);
+    assert.equal(elements.get('cueBubble').textContent, 'ba ba STAMP');
+  } finally {
+    clearTimeout(game.timer);
+    if (ui) clearTimeout(ui.timer);
+    if (performanceDescriptor) Object.defineProperty(globalThis, 'performance', performanceDescriptor);
+    else Reflect.deleteProperty(globalThis, 'performance');
+  }
+});
